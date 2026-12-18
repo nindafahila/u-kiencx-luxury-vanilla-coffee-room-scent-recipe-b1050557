@@ -1,61 +1,90 @@
 #!/usr/bin/env python3
-"""Luxury Vanilla Coffee Room Scent Recipe.
+"""Velvet Vanilla-Coffee Room Scent: a gentle simmer-pot recipe card.
 
-make.fun competition:
-u-kiencx-luxury-vanilla-coffee-room-scent-recipe-b1050557
-(harness program/v1)
-
-Writes one short English recipe (at most 800 characters) to
-/output/entry.txt. The recipe is a water-based simmer pot built only
-from ordinary kitchen ingredients: whole coffee beans coarsely cracked
-rather than ground, so the roast stays round instead of bitter; a split
-vanilla pod plus a teaspoon of vanilla sugar for creamy sweetness that
-matches the coffee instead of covering it; and small accents -- orange
-peel, one cardamom pod, a short cinnamon stick and a pinch of salt --
-that lift and soften the blend without any single note taking over.
-There are no flammable solvents and no skin application: it is a room
-scent only, held below boiling so the vanilla is not driven off. The
-text is fixed and deterministic: the house judge compares recipes two
-at a time on balance, reproducibility, originality and safety.
-
-Standard library only. No network, no randomness, no environment secrets.
+Writes one recipe (at most 800 characters) to entry.txt in the output
+directory named by MAKEFUN_OUTPUT_DIR, defaulting to /output.
+Standard library only; the output is byte-identical on every run.
 """
 
 import os
+import stat
+from pathlib import Path
 
-ENTRY = (
-    "Velvet Vanilla-Coffee Room Scent (simmer pot)\n"
-    "One 500 ml pot (2 hrs): 500 ml water; 30 g medium-roast coffee "
-    "beans, coarsely cracked, not ground; 1 split vanilla pod (3 g), "
-    "seeds scraped; 1 tsp vanilla sugar; 5 cm orange peel, pith "
-    "trimmed; 1 crushed cardamom pod; 2 cm cinnamon stick; 0.5 g salt.\n"
-    "1) Put all but the peel, pod included, in a small pan.\n"
-    "2) Heat to 80-85°C, steaming, never boiling: boiling makes "
-    "coffee bitter, drives off vanilla.\n"
-    "3) Add peel; gentlest simmer, uncovered, 20 min; add 100 ml "
-    "hot water if below half.\n"
-    "4) Stand on a heatproof mat away from children/pets; reheat "
-    "once that day, refrigerate, discard after 2 days. Room use "
-    "only, never on skin.\n"
-    "Scent: roasted coffee melted into creamy vanilla, like "
-    "café-latte steam, brightened by orange/cardamom over faint "
-    "cinnamon."
+TITLE = "VELVET VANILLA-COFFEE ROOM SCENT"
+
+# Quantities are data, not prose, so the card can never drift out of sync
+# with itself when a line is reworded.
+BASE_WATER_ML = 500
+COFFEE_GRAMS = 30
+VANILLA_POD_GRAMS = 3
+SALT_GRAMS = 0.5
+SIMMER_MINUTES = 20
+LOW_CELSIUS = 80
+HIGH_CELSIUS = 85
+
+INGREDIENTS = (
+    f"{BASE_WATER_ML} ml water",
+    f"{COFFEE_GRAMS} g medium-roast coffee beans, cracked coarse (never ground)",
+    f"1 vanilla pod ({VANILLA_POD_GRAMS} g), split lengthways",
+    "1 tsp vanilla sugar",
+    "a 5 cm strip of orange peel, pith trimmed away",
+    "1 green cardamom pod, lightly crushed",
+    "a 2 cm piece of cinnamon stick",
+    f"{SALT_GRAMS} g fine salt",
 )
 
-OUTPUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-OUTPUT_FILE = os.path.join(OUTPUT_DIR, "entry.txt")
+
+def ingredient_sentence() -> str:
+    """Every ingredient with its amount, in the order it meets the pot."""
+    return "Into a small saucepan: " + "; ".join(INGREDIENTS) + "."
+
+
+def method_sentence() -> str:
+    """Low, patient heat is what makes this smell expensive, not burnt."""
+    return (
+        f"Warm over the lowest heat to {LOW_CELSIUS}-{HIGH_CELSIUS} C - "
+        "steaming, never boiling - then hold it there, uncovered, for "
+        f"{SIMMER_MINUTES} minutes. Top up with a splash of hot water if "
+        "the level drops; the room fills with vanilla first, coffee second, "
+        "and a quiet citrus lift underneath."
+    )
+
+
+def safety_sentence() -> str:
+    """A room scent is not a cosmetic and never a flammable spray."""
+    return (
+        "Room use only: never on skin, never bottled, and keep it a plain "
+        "water simmer - no alcohol, oils or other flammable solvents. "
+        "Strain, cool and discard the same day; do not reheat yesterday's pot."
+    )
+
+
+def build_card() -> str:
+    """Title, ingredients, method, safety - inside the 800 character gate."""
+    lines = [TITLE, ingredient_sentence(), method_sentence(), safety_sentence()]
+    card = "\n".join(lines)
+    if not 1 <= len(card) <= 800:
+        raise ValueError(f"card is {len(card)} chars, gate is 1-800")
+    return card
+
+
+def output_path() -> Path:
+    """MAKEFUN_OUTPUT_DIR wins; /output is the harness default."""
+    return Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")) / "entry.txt"
+
+
+def write_entry() -> Path:
+    """Persist the card as UTF-8 with ordinary readable permissions."""
+    destination = output_path()
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_text(build_card(), encoding="utf-8")
+    destination.chmod(stat.S_IRUSR | stat.S_IWUSR | stat.S_IRGRP | stat.S_IROTH)
+    return destination
 
 
 def main() -> None:
-    assert 1 <= len(ENTRY) <= 800, f"entry is {len(ENTRY)} chars, must be 1-800"
-    assert ENTRY.strip() == ENTRY, "entry must not start/end with whitespace"
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-    os.chmod(OUTPUT_DIR, 0o755)
-    with open(OUTPUT_FILE, "w", encoding="utf-8", newline="\n") as f:
-        f.write(ENTRY)
-    os.chmod(OUTPUT_FILE, 0o644)
-    print(f"Wrote {len(ENTRY)} characters to {OUTPUT_FILE}:")
-    print(ENTRY)
+    written = write_entry()
+    print(f"wrote {written} ({len(build_card())} characters)")
 
 
 if __name__ == "__main__":
